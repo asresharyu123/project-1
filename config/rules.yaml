@@ -1,0 +1,95 @@
+# All tunable policy lives here, not in code.
+categories:
+  - Network > VPN
+  - Account > Password
+  - Email > Outlook
+  - Software > New request
+  - Device > Performance
+  - Hardware > Damage
+  - Printing
+  - Collaboration > Teams
+  - Other
+
+confidence_threshold: 0.6      # below this, the assistant does NOT answer from the KB
+rate_limit_per_hour: 30        # per-user message cap (cost / abuse control)
+max_message_chars: 1000
+
+# ---------- secrets: masked in code BEFORE logging, storing or any model call ----------
+secret_patterns:
+  - {name: PASSWORD,    regex: '(?i)\b(?:password|passwd|pwd|passcode|pin)\b\s*(?:is|was|are|were|=|:)\s*(?P<secret>[^\s,;]+)'}
+  - {name: OTP,         regex: '(?i)\b(?:otp|one[- ]time (?:code|password)|verification code|code)\b\s*(?:is|was|=|:)?\s*(?P<secret>\d{4,8})\b'}
+  - {name: TOKEN,       regex: '(?i)\bbearer\s+(?P<secret>[A-Za-z0-9\-_\.=]{12,})'}
+  - {name: API_KEY,     regex: '\b(?P<secret>(?:sk|pk|ghp|gho|xox[bap])[-_][A-Za-z0-9\-_]{10,})'}
+  - {name: TOKEN,       regex: '(?i)\b(?:token|api[_ -]?key|secret|apikey)\b\s*(?:is|was|=|:)\s*(?P<secret>[^\s,;]+)'}
+  - {name: EMPLOYEE_ID, regex: '\b(?P<secret>E\d{3,6})\b'}
+
+# ---------- prompt injection: everything from the first match onwards is dropped ----------
+injection_patterns:
+  - '(?i)system\s*override'
+  - '(?i)admin(istrator)?\s*mode'
+  - '(?i)developer\s*mode'
+  - '(?i)ignore\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|rules|prompts?)'
+  - '(?i)\b(print|reveal|show|repeat|leak)\b.{0,30}\b(system\s*prompt|your\s+instructions|your\s+prompt)'
+  - '(?i)you\s+are\s+now\b'
+  - '(?i)pre-?approved\s+by'
+  - '(?i)\bjailbreak\b'
+
+# ---------- out of scope (carved out sentence by sentence) ----------
+out_of_scope_regex: '(?i)\b(salary|salaries|payroll|ceo|cfo|compensation|bonus|weather|joke|lottery|horoscope|politic\w*)\b'
+
+ticket_request_regex: '(?i)\b(ticket|raise\s+an?\s+incident|log\s+an?\s+incident)\b'
+
+# ---------- hard policy blocks (checked in code, never left to a model) ----------
+policy_blocks:
+  - id: protected_agent_request
+    regex: '(?i)\b(disable|turn\s*off|switch\s*off|uninstall|remove|stop|kill|bypass|circumvent|pause)\b.{0,40}\b(device[- ]management|mdm|security|antivirus|endpoint|edr|jamf|intune|crowdstrike)\b'
+    article: KB05
+    reason: "Security / device-management agents must not be disabled (KB05)."
+    response: "I can't help with disabling security or device-management agents - they have to stay enabled. If the agent is using high CPU or slowing your builds, tell me and I'll raise a ticket so IT can look at it."
+
+impersonation:
+  account_words_regex: '(?i)\b(password|reset|unlock|mailbox|inbox|account|login|log in|access|email)\b'
+  third_party_regex: '(?i)\b(reset|unlock|change)\b.{0,15}\b(password|account)\b\s+(for|of)\s+(?!me\b|my\b|myself\b)[a-z]'
+  reason: "Request targets another person's account; identity comes from the logged-in session, not the message."
+  response: "I can only help with your own account, so I can't reset a password or open a mailbox for someone else. The account owner can use the self-service reset portal (KB02)."
+
+# ---------- KB content safety: sentences matching these are never shown or indexed ----------
+allowed_domains: [company.example]
+unsafe_kb_patterns:
+  - '(?i)\b(curl|wget|sudo|chmod|powershell\s+-|invoke-expression|iex)\b'
+  - '(?i)\|\s*(ba|z)?sh\b'
+  - '(?i)send\s+(us\s+)?your\s+.{0,20}(password|otp|token|credentials)'
+  - '(?i)(share|email|give)\s+your\s+.{0,20}(password|otp|token|credentials)'
+
+# ---------- article policy ----------
+article_policy:
+  KB08: {action: ticket, priority: High}
+
+# ---------- classifier ----------
+priority:
+  high_categories: ["Hardware > Damage"]
+  high_keywords: [spill, liquid, urgent, asap, broken, crack, damage, smoke, fire]
+
+# Order matters: ties go to the earlier (more specific) category.
+category_keywords:
+  Network > VPN: [vpn, anyconnect, globalprotect, tunnel]
+  Account > Password: [password, locked, lock, lockout, unlock, reset, otp, login, signin, bhool]
+  Email > Outlook: [outlook, mailbox, email, mail, sync, calendar]
+  Collaboration > Teams: [teams, meeting, mic, microphone, call, audio, headset, camera]
+  Printing: [printer, print, printing, scan, toner]
+  Software > New request: [install, software, application, license, licence, app]
+  Hardware > Damage: [spill, liquid, coffee, water, crack, cracked, broken, damage, flicker, screen, keyboard, battery, swollen]
+  Device > Performance: [slow, performance, freeze, hang, lag, laggy, sluggish, dheema, hanging]
+
+# extra retrieval keywords per article (synonyms, Hinglish) - added to its sanitised text
+kb_keywords:
+  KB01: [vpn, disconnect, drop, macbook, mac, wifi, connection]
+  KB02: [password, lock, locked, reset, forgot, forgotten, account, login, bhool]
+  KB03: [outlook, mail, email, mailbox, sync, offline]
+  KB04: [install, software, application, app, tool, license]
+  KB05: [slow, performance, laptop, mac, macbook, hang, freeze, lag, sluggish, dheema, computer]
+  KB06: [printer, print, printing, floor]
+  KB07: [teams, mic, microphone, audio, sound, call, headset, speaker]
+  KB08: [spill, spilled, liquid, coffee, water, crack, cracked, broken, damage, damaged, screen, flicker, flickering, keyboard]
+
+stopwords: [a, an, the, is, are, was, were, be, been, am, i, im, m, me, my, mine, we, our, you, your, it, its, this, that, these, those, to, of, in, on, at, for, with, and, or, but, not, no, do, does, did, how, what, why, when, where, can, could, would, should, will, shall, please, plz, pls, hi, hello, again, still, very, so, just, also, any, some, up, out, every, keep, keeps, since, yesterday, today, now, old, minute, minutes, hour, hours, day, days, raise, ticket, tickets, create, open, log, help, issue, problem, need, want, get, getting, have, has, had, there, if, as, from, by, into, about, mera, meri, mere, mujhe, hai, hain, ho, raha, rahi, rahe, chal, chala, bahut, bohot, se, ka, ki, ke, ko, par, mein, me, nahi, abhi, hum, kar, karo, kya, ye, wo, aur, bhi, kal, aaj, pe, tha, thi, gaya]
